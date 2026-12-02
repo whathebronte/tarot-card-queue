@@ -95,9 +95,14 @@ export class QueueService {
           },
           fail,
         ),
+        // Only show a spot once the server has confirmed it. The phone shows its own
+        // changes instantly, before they are saved; if the page were closed in that moment
+        // the guest would have seen a place number that was never actually saved.
         onSnapshot(
           doc(this.db, ENTRIES, uid),
+          { includeMetadataChanges: true },
           (snap) => {
+            if (snap.metadata.hasPendingWrites) return;
             const data = snap.exists() ? snap.data({ serverTimestamps: 'estimate' }) : undefined;
             this.entry.set(parseEntry(uid, data));
             this.entryLoaded.set(true);
