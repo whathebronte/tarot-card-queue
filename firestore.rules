@@ -13,9 +13,9 @@ rules_version = '2';
 // names/{nameKey}   "This name is taken while in line." Stops the same name joining twice.
 //                   Nobody can read it.
 // readerSessions/{uid}  A device unlocked for the tarot reader. Created only by someone who
-//                   has the private reader link AND the PIN (both checked against
-//                   secrets/reader). Delete these in the console to lock every reader out.
-// secrets/reader    { linkKey, pin }. Set in the Firebase console. Nobody can read it.
+//                   has the private reader link (checked against secrets/reader).
+//                   Delete these in the console to lock every reader out.
+// secrets/reader    { linkKey }. Set in the Firebase console. Nobody can read it.
 // settings/queue    Open or closed to new sign-ups, minutes per reading.
 //
 // Nothing here expires (unlike Firebase "test mode" rules, which lock after 30 days).
@@ -190,18 +190,17 @@ service cloud.firestore {
       allow delete: if isReader() || (signedIn() && resource.data.uid == me());
     }
 
-    // Unlocking the reader screen: the private link's key and the PIN must both match.
+    // Unlocking the reader screen: the private link's key must match. The link alone
+    // is the key (the PIN was removed on 2 Dec 2026 at the owner's request).
     match /readerSessions/{uid} {
       allow get: if signedIn() && me() == uid;
       allow list, update: if false;
 
       allow create: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['linkKey', 'pin', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['linkKey', 'createdAt'])
         && request.resource.data.createdAt == request.time
         && request.resource.data.linkKey is string
-        && request.resource.data.pin is string
-        && request.resource.data.linkKey == get(/databases/$(database)/documents/secrets/reader).data.linkKey
-        && request.resource.data.pin == get(/databases/$(database)/documents/secrets/reader).data.pin;
+        && request.resource.data.linkKey == get(/databases/$(database)/documents/secrets/reader).data.linkKey;
 
       // "Lock this device" removes your own session.
       allow delete: if signedIn() && me() == uid;
