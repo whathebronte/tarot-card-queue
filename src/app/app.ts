@@ -6,6 +6,21 @@ import { isFirebaseConfigured } from '../environments/firebase-config';
 import { AppHeader } from './shared/app-header';
 import { AppIcon } from './shared/icon';
 
+const AUTO_RELOAD_KEY = 'palmqueue.autoReloadAt';
+
+/** True if we already reloaded by ourselves in the last 30 seconds (so we never loop). */
+function reloadedRecently(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(AUTO_RELOAD_KEY) ?? 0);
+    if (Date.now() - last < 30_000) return true;
+    sessionStorage.setItem(AUTO_RELOAD_KEY, String(Date.now()));
+    return false;
+  } catch {
+    // Storage blocked: do not risk a reload loop, show the card instead.
+    return true;
+  }
+}
+
 /** Root: shows the page, or a friendly card if Firebase is not set up or a page fails to load. */
 @Component({
   selector: 'app-root',
@@ -45,7 +60,18 @@ export class App {
 
   constructor() {
     const sub = inject(Router).events.subscribe((event) => {
-      if (event instanceof NavigationError) this.loadFailed.set(true);
+      if (event instanceof NavigationError) {
+        // Usually this means a new version was published while this page was open, so the
+        // old page files are gone. Reload once by itself (a guest's spot is saved on the
+        // server, so nothing is lost); only show the card if that did not help.
+        if (!reloadedRecently()) {
+          // Reload straight onto the screen that was being opened, not the previous one.
+          history.replaceState(null, '', `${location.pathname}${location.search}#${event.url}`);
+          location.reload();
+        } else {
+          this.loadFailed.set(true);
+        }
+      }
     });
     inject(DestroyRef).onDestroy(() => sub.unsubscribe());
   }
