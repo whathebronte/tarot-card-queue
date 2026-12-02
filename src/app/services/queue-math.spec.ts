@@ -179,16 +179,47 @@ describe('addTimes', () => {
 
 describe('moveTimes', () => {
   const times = [100, 200, 300];
+  /** Applies a plan and returns the names in the order the app would show them. */
+  function apply(ts: number[], plan: { index: number; ms: number }[] | null): number[] {
+    const next = ts.map((t, i) => ({ i, t }));
+    for (const u of plan ?? []) next[u.index].t = u.ms;
+    // ties are broken by the original place, standing in for the ticket id
+    return next.sort((x, y) => x.t - y.t || x.i - y.i).map((x) => x.i);
+  }
   it('swaps times with the neighbour', () => {
-    expect(moveTimes(times, 1, 'up')).toEqual({ mover: 100, other: 200 });
-    expect(moveTimes(times, 1, 'down')).toEqual({ mover: 300, other: 200 });
+    expect(moveTimes(times, 1, 'up')).toEqual([
+      { index: 1, ms: 100 },
+      { index: 0, ms: 200 },
+    ]);
+    expect(moveTimes(times, 1, 'down')).toEqual([
+      { index: 1, ms: 300 },
+      { index: 2, ms: 200 },
+    ]);
   });
   it('does nothing at the ends', () => {
     expect(moveTimes(times, 0, 'up')).toBeNull();
     expect(moveTimes(times, 2, 'down')).toBeNull();
   });
-  it('steps 1 ms past the neighbour when times are equal', () => {
-    expect(moveTimes([100, 100], 1, 'up')).toEqual({ mover: 99, other: null });
-    expect(moveTimes([100, 100], 0, 'down')).toEqual({ mover: 101, other: null });
+  it('moves exactly one place even when many people share the same time', () => {
+    const cases = [
+      [100, 100], [100, 100, 100], [100, 100, 100, 100], [100, 101, 101], [100, 100, 101],
+      [100, 101, 102, 102, 103], [5, 5, 6, 6, 7, 7], [100, 101, 102],
+    ];
+    for (const ts of cases) {
+      for (let i = 0; i < ts.length; i++) {
+        for (const dir of ['up', 'down'] as const) {
+          const plan = moveTimes(ts, i, dir);
+          const j = dir === 'up' ? i - 1 : i + 1;
+          if (j < 0 || j >= ts.length) {
+            expect(plan).toBeNull();
+            continue;
+          }
+          // the expected order starts as 0..n-1, then i and j swap
+          const expected = ts.map((_, k) => k);
+          [expected[i], expected[j]] = [expected[j], expected[i]];
+          expect(apply(ts, plan)).toEqual(expected);
+        }
+      }
+    }
   });
 });

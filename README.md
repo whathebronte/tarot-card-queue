@@ -2,7 +2,7 @@
 
 A virtual line for palm readings at an in-person event. Guests scan a QR code, type their name and watch their place in line on their own phone. The palm reader runs the line from a private, PIN-protected screen.
 
-Live at: https://danilpalma.com/tarot-card-queue/
+Live at: https://danilpalma.com/palm-queue/
 
 ## For guests
 
@@ -15,7 +15,7 @@ Other guests never see anyone's name.
 
 ## For the reader
 
-- Open the private reader link (it contains a secret key) and enter the 6 digit PIN once per device. Both are stored in the Firebase console under `secrets/reader` (`linkKey`, `pin`). The link is `https://danilpalma.com/tarot-card-queue/#/reader/<linkKey>`.
+- Open the private reader link (it contains a secret key) and enter the 6 digit PIN once per device. Both are stored in the Firebase console under `secrets/reader` (`linkKey`, `pin`). The link is `https://danilpalma.com/palm-queue/#/reader/<linkKey>`.
 - A tooltip tour explains every control on first unlock; **How it works** replays it.
 - **Next** finishes the current reading and calls the next person. **Call** takes someone out of order (anyone skipped keeps their place). **Done**, **Remove** (no-shows), and arrows to move people.
 - **Add names** for people without a phone, or to copy a paper list: choose **Front** for people who were waiting before the page opened.
@@ -68,5 +68,3 @@ node tests/stress.mjs        # break-it tests: bursts, races, offline, two reade
 | `readerSessions/{uid}` | an unlocked reader device | that device |
 | `secrets/reader` | linkKey, pin | nobody |
 | `settings/queue` | open, minutesPerReading | everyone on the page |
-
-The repository is still named `tarot-card-queue` because the QR codes point at that address.

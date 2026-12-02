@@ -11,7 +11,7 @@ never a blank screen. Never use em dashes (the long dash) anywhere: code comment
 ## What it is
 
 A virtual queue for tarot readings at an in-person event, hosted on GitHub Pages at
-`https://danilpalma.com/tarot-card-queue/` (built with `--base-href ./`, hash routing).
+`https://danilpalma.com/palm-queue/` (built with `--base-href ./`, hash routing).
 
 - Visitors type their name and join the line. No account needed. Each browser/device gets one
   spot (Firebase anonymous sign-in, persisted by Firebase in the browser). Same name (ignoring

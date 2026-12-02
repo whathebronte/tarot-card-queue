@@ -1381,6 +1381,36 @@ async function s9() {
   return '4 reloads, 2 lock/unlock cycles, reload mid Next/Add/Move/Remove, new reader device, guest reload mid-join: line never partially changed';
 }
 
+
+// ---------------------------------------------------------------- S12 moves inside a burst (equal join times)
+async function s12() {
+  await resetDb();
+  const rd = await newReader('Reader');
+  const guests = await Promise.all(Array.from({ length: 24 }, (_, i) => makeSdkGuest(`tie${i}`)));
+  await Promise.all(guests.map((g, i) => g.join(`Tie ${String(i + 1).padStart(2, '0')}`)));
+  const god0 = await readGod();
+  const ties = waitingOf(god0).length - new Set(waitingOf(god0).map((e) => e.joinedMs)).size;
+  model = { waiting: waitingOf(god0).map((e) => e.name), serving: [], done: [], open: true };
+  await verify('S12 start', { screens: false });
+  for (let step = 1; step <= 30; step++) {
+    await readerMatches(rd);
+    const w = model.waiting.length;
+    const up = rand() < 0.5;
+    const i = up ? 1 + Math.floor(rand() * (w - 1)) : Math.floor(rand() * (w - 1));
+    const n = model.waiting[i];
+    if (up) {
+      await R.up(rd, n);
+      [model.waiting[i - 1], model.waiting[i]] = [model.waiting[i], model.waiting[i - 1]];
+    } else {
+      await R.down(rd, n);
+      [model.waiting[i + 1], model.waiting[i]] = [model.waiting[i], model.waiting[i + 1]];
+    }
+    await verify(`S12 step ${step} move ${n} ${up ? 'up' : 'down'} from #${i + 1}`, { screens: false });
+  }
+  await cleanup();
+  return `24 simultaneous joins (${ties} pairs share a millisecond), then 30 single-step moves each moved exactly one place`;
+}
+
 // ---------------------------------------------------------------- S11 reader clock skew (extra)
 async function s11() {
   await resetDb();
@@ -1458,6 +1488,7 @@ try {
   await run('S7', 'two reader devices press Next together', s7);
   await run('S8', 'races between reader and guests', s8);
   await run('S9', 'reader reload and lock/unlock in a busy line', s9);
+  await run('S12', 'one-step moves inside a burst (equal join times)', s12);
   await run('S11', 'extra: reader clock 3 minutes fast', s11);
   await scenario('S10', 'no error cards or unexpected browser errors', s10);
 } finally {

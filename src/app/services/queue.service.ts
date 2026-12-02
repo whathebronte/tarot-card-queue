@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
   collection,
   doc,
+  getDoc,
   onSnapshot,
   query,
   orderBy,
@@ -150,6 +151,15 @@ export class QueueService {
       return null;
     } catch (e) {
       if (errorCode(e) === 'permission-denied') {
+        // Another tab on this same phone may have just joined first. If this phone now
+        // holds a spot, that is a success, not a "name taken" problem.
+        try {
+          const mine = await getDoc(doc(this.db, ENTRIES, uid));
+          const status = mine.exists() ? mine.data()['status'] : null;
+          if (status === 'waiting' || status === 'serving') return null;
+        } catch {
+          // Could not check; fall through to the usual message.
+        }
         return this.settings().open
           ? `That name is taken. Add an initial, like "${name} K".`
           : 'Sorry, the line just closed.';

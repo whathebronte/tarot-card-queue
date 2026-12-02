@@ -207,30 +207,54 @@ export function addTimes(
   return Array.from({ length: count }, (_, i) => base + i);
 }
 
-export interface MoveTimes {
-  /** New join time for the person being moved. */
-  mover: number;
-  /** New join time for the neighbour, or null to leave it alone. */
-  other: number | null;
+/** One person's new join time after a move. `index` is their place in the line before the move. */
+export interface MoveUpdate {
+  index: number;
+  ms: number;
 }
 
 /**
  * New join times for moving the person at `index` one place up (towards the front) or
- * down. Normally the two swap times. If they share the same time, the mover just steps
- * 1 ms past the neighbour. Returns null at either end of the line.
+ * down. Returns null at either end of the line.
+ *
+ * The line is ordered by join time, then ticket id, and several people can share the same
+ * millisecond (a busy moment). So swapping two times is only safe when both are strictly
+ * between their outer neighbours. Otherwise a window of people around the pair is given fresh,
+ * strictly increasing times (1 ms apart) between the people just outside the window, so the
+ * mover moves exactly one place and nobody else changes place.
  */
 export function moveTimes(
   waitingTimes: readonly number[],
   index: number,
   direction: 'up' | 'down',
-): MoveTimes | null {
-  const neighbourIndex = direction === 'up' ? index - 1 : index + 1;
-  if (index < 0 || index >= waitingTimes.length) return null;
-  if (neighbourIndex < 0 || neighbourIndex >= waitingTimes.length) return null;
-  const mine = waitingTimes[index];
-  const theirs = waitingTimes[neighbourIndex];
-  if (mine === theirs) {
-    return { mover: direction === 'up' ? theirs - 1 : theirs + 1, other: null };
+): MoveUpdate[] | null {
+  const len = waitingTimes.length;
+  const other = direction === 'up' ? index - 1 : index + 1;
+  if (index < 0 || index >= len || other < 0 || other >= len) return null;
+  const lo = Math.min(index, other);
+  const hi = lo + 1;
+  const a = waitingTimes[lo];
+  const b = waitingTimes[hi];
+  const before = lo > 0 ? waitingTimes[lo - 1] : -Infinity;
+  const after = hi < len - 1 ? waitingTimes[hi + 1] : Infinity;
+  if (before < a && a < b && b < after) {
+    return [
+      { index, ms: waitingTimes[other] },
+      { index: other, ms: waitingTimes[index] },
+    ];
   }
-  return { mover: theirs, other: mine };
+  for (let grow = 0; ; grow++) {
+    const first = Math.max(0, lo - grow);
+    const last = Math.min(len - 1, hi + grow);
+    const lower = first > 0 ? waitingTimes[first - 1] : null;
+    const upper = last < len - 1 ? waitingTimes[last + 1] : null;
+    const base = lower === null ? waitingTimes[first] : lower + 1;
+    const count = last - first + 1;
+    if (upper !== null && base + count - 1 >= upper) continue;
+    const order: number[] = [];
+    for (let k = first; k <= last; k++) order.push(k === lo ? hi : k === hi ? lo : k);
+    return order
+      .map((who, position) => ({ index: who, ms: base + position }))
+      .filter((u) => u.ms !== waitingTimes[u.index] || u.index === index);
+  }
 }

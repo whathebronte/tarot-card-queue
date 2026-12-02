@@ -283,7 +283,6 @@ export class ReaderService {
       direction,
     );
     if (!times) return Promise.resolve(false);
-    const neighbour = line[direction === 'up' ? index - 1 : index + 1];
     return this.run(() => {
       const batch = writeBatch(this.db);
       const set = (e: Entry, ms: number) => {
@@ -291,8 +290,7 @@ export class ReaderService {
         batch.update(doc(this.db, ENTRIES, e.uid), { joinedAt: time });
         batch.update(doc(this.db, TICKETS, e.ticketId), { joinedAt: time });
       };
-      set(entry, times.mover);
-      if (times.other !== null) set(neighbour, times.other);
+      for (const u of times) set(line[u.index], u.ms);
       return batch.commit();
     });
   }
